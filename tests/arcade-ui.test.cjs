@@ -15,7 +15,7 @@ test('hotseat UI uses a handover curtain before revealing the next player',async
 
 test('only portraits are packaged and the Idol hand and fan effects are readable as text',async()=>{
  const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
- for(const [game,files] of [['idolalive',['idol-0.jpg','idol-1.jpg','idol-2.jpg']],['bullet',['esfir.jpg']]]){
+ for(const [game,files] of [['idolalive',D.IDOLS.map((_,i)=>`idol-${i}.jpg`)],['bullet',D.HEROES.map(h=>h.id+'.jpg').sort()]]){
   assert.deepEqual(fs.readdirSync(path.resolve(__dirname,'../assets',game)).sort(),files);
  }
  const ui=await fixture().load(E,D);
@@ -31,14 +31,15 @@ test('only portraits are packaged and the Idol hand and fan effects are readable
  for(const e of D.EVENTS)assert.ok(ui.html().includes(e.effect));
  await ui.click('[data-card]',0);await ui.click('[data-card]',0);assert.equal(ui.run('chosenCard'),null);
 });
-test('all ten text pattern grids show the same requirements and removal cells as the rules engine',async()=>{
+test('all text pattern grids show the same requirements and removal cells as the rules engine',async()=>{
  const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
  const ui=await fixture({game:'bullet'}).load(E,D);
  for(const [id,p] of D.PATTERNS.entries()){
-  const grid=ui.run(`patternGrid(${id})`),slots=[...grid.matchAll(/class="slot slot-(\w+)"/g)].map(m=>m[1]);
+  const grid=ui.run(`patternGrid(${id})`),slots=[...grid.matchAll(/class="slot slot-([^"]+)"/g)].map(m=>m[1]);
   assert.equal(slots.length,p.w*p.h);
   for(const [x,y,kind] of p.req)assert.equal(slots[y*p.w+x],kind);
-  for(const [x,y] of p.clear)assert.equal(slots[y*p.w+x],'clear');
+  for(const [x,y] of p.clear)assert.ok(['clear','both'].includes(slots[y*p.w+x]));
+  for(const [x,y,k] of p.push||[])assert.equal(slots[y*p.w+x],k);
   assert.doesNotMatch(grid,/<img/);assert.match(grid,/aria-label="1행/);
  }
 });
@@ -68,4 +69,60 @@ test('online Bullet retains my selected pattern when a different member acts and
  assert.ok(ui.html().includes('보내는 대상: C'));await ui.click('#draw');
  assert.equal(ui.run('chosenCard'),null);assert.equal(ui.run('revision'),4);
  const next=await fixture(opts).load(E,D);assert.equal(next.run('person().currentCount'),9);assert.equal(next.run('revision'),4);assert.equal(opts.store.size,1);
+});
+
+test('only the supplied 16 Bullet characters are offered and each can start solo',async()=>{
+ const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
+ assert.deepEqual(D.HEROES.map(h=>h.name),'에스퍼 볼코바|아델하이드 베켄바워|마리엘 마틴|링-링 샤오|센카 카순|에코루 카파카히|김영자|리에 아카기|베헤모스|앤 클레어 포스위드|주리|브리짓|샤우트★|다이|엘루로스|윔지'.split('|'));
+ for(const [id,h] of D.HEROES.entries()){
+  const ui=await fixture({game:'bullet'}).load(E,D);assert.equal(ui.app.querySelectorAll('[data-hero]').length,16);
+  await ui.click('[data-hero]',id);await ui.click('#newGame');assert.equal(ui.run('person().hero'),id);
+  assert.ok(ui.html().includes(h.name));assert.equal(ui.app.querySelectorAll('[data-pattern]').length,h.hand);
+ }
+ for(const query of ['?mode=ai','?mode=hotseat']){
+  const ui=await fixture({game:'bullet',query}).load(E,D);
+  await ui.click('[data-hero]',5);await ui.click('[data-pick-seat]',1);await ui.click('[data-hero]',12);await ui.click('#newGame');
+  assert.equal(ui.run("raw.players.map(p=>p.hero).join(',')"),'5,12');
+ }
+});
+test('all nine idols are selectable, mixed units get the right songs and stage controls',async()=>{
+ const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
+ const ui=await fixture().load(E,D);await ui.click('#newGame');
+ assert.equal(ui.app.querySelectorAll('[data-unit]').length,9);
+ assert.deepEqual(D.IDOL_ORDER.map(i=>D.IDOLS[i].name),'아이자와 히요리|시노다 사키|히메노 에리|루리카와 오토하|히이라기 료코|코즈키 후미노|시노미야 쥬리|타카나시 츠카사|아마우 카논'.split('|'));
+ await ui.click('[data-preset]',3);
+ for(const i of [0,3,8])await ui.click('[data-unit]',i);
+ await ui.click('[data-center]',2);
+ assert.equal(ui.run("person().unit.join(',')"),'0,4,8');assert.equal(ui.run("person().center"),8);
+ assert.equal(ui.app.querySelectorAll('[data-idol]').length,3);
+ await ui.click('[data-card]',0);await ui.click('#songVol');assert.equal(ui.run("person().memory.length"),1);
+});
+
+test('online character selection waits for the other seat and survives a reload',async()=>{
+ const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
+ for(const game of ['bullet','idolalive']){
+  let s=E.createGame(game,[{name:'A',user_id:'a'},{name:'B',user_id:'b'}],{mode:'online'}),revision=1;
+  if(game==='bullet'){s.phase='setup';for(const p of s.players){p.hero=null;p.hand=[];p.deck=[];}}
+  const fetch=async(url,req)=>{
+   const method=url.split('/').pop(),args=JSON.parse(req.body);let data;
+   if(method==='boardmate_me')data={user_id:'a'};
+   else if(method==='boardmate_get_room')data={room:{host_id:'a',game}};
+   else if(method==='touch_boardmate_room')return{ok:true,status:204};
+   else{
+    if(method==='boardmate_arcade_action'){assert.equal(args.p_expected_revision,revision);s=E.applyAction(s,0,args.p_action);revision++;}
+    data={revision,state:E.viewGame(s,0),seat:0};
+   }
+   return {ok:true,json:async()=>data};
+  };
+  const opts={game,query:'?room=test',store:new Map([['boardmate:member_session','local-test-only']]),fetch};
+  const setup=await fixture(opts).load(E,D);
+  if(game==='bullet'){await setup.click('[data-hero]',14);await setup.click('#confirmHero');}
+  else{await setup.click('[data-preset]',2);await setup.click('[data-center]',2);}
+  assert.match(setup.html(),/다른 참가자의 (캐릭터 )?선택을 기다/);assert.equal(revision,2);
+  const ui=await fixture(opts).load(E,D);assert.match(ui.html(),/다른 참가자의 (캐릭터 )?선택을 기다/);
+  s=E.applyAction(s,1,game==='bullet'?{type:'hero',id:15}:{type:'center',id:4,unit:[3,4,5]});revision++;
+  await ui.run('refresh()');assert.equal(ui.run('state.phase'),'play');
+  if(game==='bullet'){assert.equal(ui.run('person().hero'),14);await ui.click('[data-mood]',2);await ui.click('#draw');assert.equal(ui.run('person().currentCount'),9);}
+  else{assert.equal(ui.run('person().center'),8);await ui.click('[data-card]',0);await ui.click('#songVol');assert.equal(ui.run('person().memory.length'),1);}
+ }
 });

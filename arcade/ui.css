@@ -180,3 +180,26 @@ summary{cursor:pointer;color:#e0e8ed;font-weight:650}
  .metric small{font-size:9px}
  .idol-card span{font-size:11px}
 }
+
+.roster{margin:1rem 0 1.5rem}.roster-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.roster-grid.idols{grid-template-columns:repeat(3,minmax(0,1fr))}
+.roster-grid button,.bio{display:flex;gap:10px;align-items:center;text-align:left;line-height:1.35;word-break:keep-all;padding:8px}
+.roster-grid button{font-size:14px;min-width:0}
+.roster-grid button:disabled{opacity:.8;cursor:default}
+.roster-grid button[aria-pressed=true],.picks .active,.ability .active{box-shadow:inset 0 0 0 2px #7beadd;background:#173c44;color:#fff}
+.idols button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #fa96c9;background:#502a46}
+.roster-grid .portrait{width:46px;height:46px;flex:none;margin:0;border-radius:12px}
+.bio,.char-options{border-radius:14px;background:#ffffff0b;margin:12px 0;padding:14px}
+.bio p{margin:5px 0;font-size:14px}.bio .portrait{flex:none;width:70px;height:70px;margin:0}
+.char-options{font-size:13px;line-height:1.5;display:grid;gap:8px}.char-options select{max-width:100%}
+.ability select{margin:0 6px 8px 0}.marker{position:absolute;inset:2px auto auto 2px;padding:1px 4px;border-radius:5px;background:#281641;color:#fff;font-size:12px}
+.slot-blue{background:#8ac5ff;color:#192348}.slot-pink{background:#ffa9d4;color:#541232}.slot-green{background:#b4d984;color:#213110}
+.slot-both,.slot-target,.slot-scope{background:#ffe19d;color:#342203}
+.extra-rule{display:block;font-size:12px;padding-bottom:6px}.fan-7{background:#43345b;color:white}
+@media(max-width:850px){.roster-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.roster-grid.idols button{flex-direction:column;text-align:center}}
+@media(max-width:530px){.roster-grid button{padding:6px;gap:6px;font-size:12px;overflow-wrap:anywhere}.roster-grid .portrait{width:36px;height:36px}.bio .portrait{width:48px;height:48px}.bio{padding:9px}.picks button{font-size:12px}}
+.roster-grid.idols button[aria-pressed=false]:disabled{opacity:.68}
+.roster-grid button[aria-pressed=true]{opacity:1}
+.roster-grid button:focus-visible,.picks button:focus-visible{outline:2px solid white;outline-offset:2px}
+.song-tile.voice-3{--voice:#f09ed1}.song-tile.voice-4{--voice:#aab4ff}.song-tile.voice-5{--voice:#a4e9ee}
+.song-tile.voice-6{--voice:#ff907e}.song-tile.voice-7{--voice:#eed096}.song-tile.voice-8{--voice:#d3a8ff}

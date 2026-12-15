@@ -62,11 +62,102 @@ test('Postgres migration, private API, authoritative actions, replay rejection a
  try{
   await f.db.exec('alter table boardmate_rooms add column started_at timestamptz');
   await f.db.exec(sql);await f.db.exec(sql);
+  const rosterSql=fs.readFileSync(path.join(__dirname,'../database/SUPABASE_IDOL_BULLET_V11_4_98.sql'),'utf8');
+  await f.db.exec(rosterSql);await f.db.exec(rosterSql);
   const view=async(id,seat=0)=>(await f.db.query('select boardmate_arcade_view($1,$2) as v',['P'+seat,id])).rows[0].v;
   const act=async(id,seat,a,rev)=>(await f.db.query('select boardmate_arcade_action($1,$2,$3,$4) as v',['P'+seat,id,rev??(await view(id,seat)).revision,a])).rows[0].v;
   const raw=async id=>(await f.db.query('select state from boardmate_arcade_games where room_id=$1',[id])).rows[0].state;
-  const create=async(game,n=2)=>{const id=(await f.db.query("select create_boardmate_arcade_room('P0','',$1) as id",[game])).rows[0].id;for(let i=1;i<n;i++)await f.db.query('insert into boardmate_room_members values($1,$2,$3)',[id,people(n)[i].user_id,i]);await f.db.query("update boardmate_rooms set status='playing' where id=$1",[id]);await f.db.query("select boardmate_arcade_init('P0',$1)",[id]);return id;};
+  const create=async(game,n=2,pick=true)=>{const id=(await f.db.query("select create_boardmate_arcade_room('P0','',$1) as id",[game])).rows[0].id;for(let i=1;i<n;i++)await f.db.query('insert into boardmate_room_members values($1,$2,$3)',[id,people(n)[i].user_id,i]);await f.db.query("update boardmate_rooms set status='playing' where id=$1",[id]);await f.db.query("select boardmate_arcade_init('P0',$1)",[id]);if(game==='bullet'&&pick)for(let i=0;i<n;i++)await act(id,i,{type:'hero',id:0});return id;};
   const compare=async(id,seat,a)=>{const s=await raw(id),expected=E.applyAction(s,seat,a);await act(id,seat,a);const actual=await raw(id);for(const p of actual.players)delete p.ai;delete actual.log;delete expected.log;assert.deepEqual(actual,expected);};
+  await t.test('all sixteen Bullet loadouts are selectable in online rooms, including mixed tables',async()=>{
+   for(let start=0;start<16;start+=4){
+    const id=await create('bullet',4,false);
+    await assert.rejects(act(id,0,{type:'draw'}),/캐릭터/);
+    await assert.rejects(act(id,0,{type:'hero',id:16}),/캐릭터/);
+    for(let seat=0;seat<4;seat++){
+     const hero=start+seat,h=D.HEROES[hero];
+     const v=await act(id,seat,{type:'hero',id:hero});
+     const p=(await raw(id)).players[seat];
+     assert.equal(v.state.phase,seat===3?'play':'setup');
+     assert.equal(p.hero,hero);assert.equal(p.ap,h.ap);assert.equal(p.life,h.life);assert.equal(p.hand.length,h.hand);
+     assert.deepEqual([...p.hand,...p.deck].sort(),h.deck.slice().sort());assert.ok(!('deck' in v.state.players[seat]));
+     if(seat===0)await assert.rejects(act(id,0,{type:'hero',id:0}),/캐릭터/);
+    }
+    for(let seat=0;seat<4;seat++)await compare(id,seat,{type:'draw'});
+   }
+  });
+  await t.test('all pattern templates can be played and give identical server and local effects',async()=>{
+   let count=0;
+   for(const [hero,h] of D.HEROES.entries()){
+    const base=E.createGame('bullet',[{...people(2)[0],hero},people(2)[1]],{mode:'online'});
+    for(const id of h.deck){
+     const s=E.clone(base),p=s.players[0],c=D.PATTERNS[id];
+     p.hand=[id];p.board=Array.from({length:30},(_,i)=>bullet(i,i%5,3,i%2===0));
+     if(hero===4)p.markers=[];
+     for(const [x,y,key] of c.req){
+      const k=y*5+x;
+      if(['scope','target'].includes(key))p.markers.push(k);
+      const color=['red','blue','green','yellow','pink'].indexOf(key);
+      if(color>=0)p.board[k].color=color;
+      if(key==='empty')p.board[k]=null;
+      if(/^[1-4]$/.test(key))p.board[k].value=Number(key);
+     }
+     if(c.columns)c.columns.forEach((n,x)=>{if(n!==null)for(let y=n;y<6;y++)p.board[y*5+x]=null;});
+     const a={type:'pattern',card:0,x:0,y:0},expected=E.applyAction(s,0,a);
+     const actual=(await f.db.query("select boardmate_arcade_bullet($1,0,$2) as s",[s,a])).rows[0].s;
+     delete actual.log;delete expected.log;
+     // Order of ejected pieces must be preserved for the next player's incoming bag.
+     assert.deepEqual(actual,expected,h.name+' '+c.name);count++;
+    }
+   }
+   assert.equal(count,169);
+  });
+  await t.test('custom units require distinct members, protect private peeks, and use their own decks',async()=>{
+   for(const first of [0,3,6]){
+    const id=await create('idolalive',3);
+    await assert.rejects(act(id,0,{type:'center',id:0,unit:[0,0,2]}),/서로 다른/);
+    await assert.rejects(act(id,0,{type:'center',id:0,unit:[1,2,3]}),/센터/);
+    for(let i=0;i<3;i++){
+     const unit=[first,first+1,first+2],center=unit[(i+1)%3];
+     await act(id,i,{type:'center',id:center,unit});
+     const p=(await raw(id)).players[i];
+     assert.deepEqual(p.unit,unit);
+     const ids=[...p.deck,...p.hand];assert.equal(ids.length,18);
+     for(const m of unit)assert.equal(ids.filter(k=>D.SONGS[k].owner===m).length,6);
+    }
+    if(first===3){
+     assert.equal(typeof (await view(id,0)).state.peek,'number');assert.ok(!('peek' in (await view(id,1)).state));
+     await compare(id,0,{type:'bottom'});
+    }
+    await assert.rejects(act(id,0,{type:'service',id:(first+3)%9}),/행동/);
+    await compare(id,0,{type:'service',id:first});await compare(id,0,{type:'end'});
+   }
+  });
+  await t.test('both play modes for every song, center skills and character actions agree in both engines',async()=>{
+   async function check(s,a){
+    const fn=s.game==='bullet'?'bullet':'idol',expected=E.applyAction(s,0,a);
+    const actual=(await f.db.query(`select boardmate_arcade_${fn}($1,0,$2) as s`,[s,a])).rows[0].s;
+    delete actual.log;delete expected.log;assert.deepEqual(actual,expected,JSON.stringify(a));
+   }
+   for(const c of D.SONGS){
+    const team=[c.owner,Math.floor(c.owner/3)*3+(c.owner+1)%3,Math.floor(c.owner/3)*3+(c.owner+2)%3];
+    let s=E.createGame('idolalive',people(2));
+    s=E.applyAction(s,0,{type:'center',id:c.owner,unit:team});s=E.applyAction(s,1,{type:'center',id:1});
+    const p=s.players[0];p.vol=120;p.hand=[c.id,1];p.memory=Array(10).fill(1);p.fans=[0,1,2].map(id=>({kind:0,id:id+50}));
+    s.players[1].fans=[{id:99,kind:0}];s.audience=[0,1,2].map(id=>({id:id+30,kind:id}));s.audienceDeck=[0,1,2,4,6,1].map((kind,id)=>({id:id+40,kind}));
+    const song={type:'song',card:0,singers:team.slice(0,c.voices),slot:1,spotlight:true};
+    for(const mode of ['vol','fan'])await check(s,{...song,mode});
+    if(c.id===9)await check(s,{type:'reserve',slot:2});
+    if(c.id===15)await check(s,{type:'arrange',slot:2});
+    if(c.id===18){p.discard=[18];await check(s,{...song,mode:'vol',replay:0});}
+    if(c.id===21){p.drinks=2;p.used[7]=true;await check(s,{type:'event',id:0});}
+   }
+   for(const hero of [1,2,4,8,11,14]){
+    const s=E.createGame('bullet',[{...people(2)[0],hero},people(2)[1]]);
+    s.players[0].board[0]=bullet(9);s.players[0].discard=[1,2];
+    await check(s,{type:'skill',marker:1,from:0,to:3,mood:1});
+   }
+  });
   await t.test('room counts, existing limits, redaction and table/helper ACLs',async()=>{
    for(const game of ['idolalive','bullet'])for(const n of [2,3,4]){const id=await create(game,n),v=await view(id);assert.equal(v.state.players.length,n);if(game==='idolalive'){assert.equal(v.state.players[1].hand,undefined);assert.equal(v.state.audienceDeck,undefined);}else{assert.equal(v.state.center,undefined);assert.equal(v.state.players[0].current,undefined);assert.equal(v.state.players[1].incoming,undefined);}await assert.rejects(view(id,6),/참가자/);}
    const limits=(await f.db.query("select boardmate_game_min('cryptid') as min,boardmate_game_max('cryptid') as max,boardmate_game_max('bullet') as bullet")).rows[0];assert.deepEqual(limits,{min:3,max:5,bullet:4});
@@ -103,4 +194,24 @@ test('Postgres migration, private API, authoritative actions, replay rejection a
    s=await raw(id);s.players[0].boost=0;s.players[0].used=[false,false,false];s.players[0].hand=[0];const previous=s.audience[1].id;await f.db.query('update boardmate_arcade_games set state=$2 where room_id=$1',[id,s]);await compare(id,0,{type:'song',card:0,singers:[0],mode:'fan'});assert.equal((await raw(id)).audience[2].id,previous);
   });
  }finally{await f.db.close();}
+});
+
+test('each supplied Bullet character can finish an automated solo game',async()=>{
+ await engine();
+ for(const [hero,h] of D.HEROES.entries()){
+  let s=E.createGame('bullet',[{...people(1)[0],hero}],{mode:'solo'});
+  for(let i=0;i<600&&!s.over;i++){
+   s=E.applyAction(s,0,E.aiAction(s,0));assertConservation(s);
+  }
+  assert.ok(s.over,h.name);
+ }
+});
+test('AI games using all nine idols complete without unavailable singers',async()=>{
+ await engine();
+ for(let i=0;i<9;i++){
+  let s=E.createGame('idolalive',people(2).map(p=>({...p,ai:true})));
+  s=E.applyAction(s,0,{type:'center',unit:[i,(i+1)%9,(i+5)%9],id:i});s=E.applyAction(s,1,E.aiAction(s,1));
+  for(let j=0;j<600&&!s.over;j++)s=E.applyAction(s,s.current,E.aiAction(s,s.current));
+  assert.ok(s.over,D.IDOLS[i].name);
+ }
 });

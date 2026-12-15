@@ -4,9 +4,13 @@
 
 <h1 align="center">🎲 BoardMate Arena</h1>
 <p align="center"><strong>모임에서 바로 열어 같이 플레이하는 온라인 보드게임 아레나</strong></p>
-<p align="center">v11.4.97 · Idol Alive + Bullet ALPHA</p>
+<p align="center">v11.4.98 · Idol Alive + Bullet ALPHA</p>
 
 ---
+
+## v11.4.98 — 캐릭터 선택
+
+아이돌 9명 중 3명과 센터를 고르거나 Bullet 캐릭터 16명 중 한 명을 선택해 AI전·솔로·2~4인 다인플을 즐길 수 있습니다. [캐릭터 목록과 간소화한 규칙](README_V11_4_98_ROSTERS.md)을 확인하세요.
 
 ## v11.4.97 — Idol Alive / Bullet AI·솔로·다인플
 
