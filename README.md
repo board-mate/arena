@@ -4,9 +4,13 @@
 
 <h1 align="center">🎲 BoardMate Arena</h1>
 <p align="center"><strong>모임에서 바로 열어 같이 플레이하는 온라인 보드게임 아레나</strong></p>
-<p align="center">v11.4.96 · Planet X comfort · 2026-11-06</p>
+<p align="center">v11.4.97 · Idol Alive + Bullet ALPHA</p>
 
 ---
+
+## v11.4.97 — Idol Alive / Bullet AI·솔로·다인플
+
+입문 덱과 에스퍼 볼코바로 AI전, 솔로 및 2~4인 다인플을 추가했습니다. 캐릭터 초상화 네 장과 텍스트 카드, 패턴 격자를 사용합니다. Arena DB에 신규 SQL을 적용하고 두 게임의 2~4인 방을 검증했습니다. [지원 범위·적용 순서·검증](README_V11_4_97_IDOL_BULLET.md).
 
 ## v11.4.96 — 행성 X 기록지와 연구 결과 개선
 
@@ -103,11 +107,11 @@ Note 공지·일정 연동을 해제하고 메카배 스플렌더 대회 이벤�
 
 | 항목 | 상태 |
 |---|---|
-| 릴리스 | **v11.4.96** |
-| 다인플 | **18개 게임** |
-| 1인플 | **7개 게임** |
-| 서비스워커 캐시 | `boardmate-shell-v11.4.96-planetx-comfort-20261106` |
-| 신규 Supabase SQL/RPC | **없음** |
+| 릴리스 | **v11.4.97** |
+| 다인플 | **24개 게임 · 신규 2개 ALPHA** |
+| 1인플 | **10개 게임** |
+| 서비스워커 캐시 | `boardmate-shell-v11.4.97-idol-bullet-20261215` |
+| 신규 Supabase SQL/RPC | **Idol Alive / Bullet 운영 DB 적용 완료** |
 | 기존 진행 중 게임 | **호환 유지** |
 | 롤백 자료 | `docs/history/`, `database/history/` 보존 |
 

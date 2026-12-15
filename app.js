@@ -20,7 +20,7 @@ const unlockAlarmAudio=(...a)=>__alarmApi.unlockAlarmAudio(...a);
 window.__boardmateAppStarted=true;
 (async()=>{
   try{
-    const mod=await import('./alarm.js?v=11.4.96');
+    const mod=await import('./alarm.js?v=11.4.97');
     for(const key of Object.keys(__alarmApi)) if(typeof mod[key]==='function') __alarmApi[key]=mod[key];
     window.dispatchEvent(new Event('boardmate:alarm-ready'));
   }catch(err){
@@ -87,6 +87,8 @@ function gameInfo(game){
     quacks:{name:'돌팔이 약장수',icon:'🧪',min:2,max:4,page:'online-quacks.html',mode:'realtime',tier:'alpha'},
     mandom:{name:'맨덤의 던전',icon:'⚔️',min:2,max:4,page:'online-mandom.html'},
     cryptid:{name:'크립티드',icon:'🐾',min:3,max:5,page:'online-cryptid.html',tier:'alpha'},
+    idolalive:{name:'Idol Alive',icon:'🎤',min:2,max:4,page:'online-idolalive.html',tier:'alpha'},
+    bullet:{name:'Bullet',icon:'💠',min:2,max:4,page:'online-bullet.html',mode:'realtime',tier:'alpha'},
     planetx:{name:'행성 X를 찾아서',icon:'🪐',min:2,max:4,page:'online-planetx.html'},
     samurai:{name:'사무라이',icon:'⛩️',min:2,max:4,page:'online-samurai.html',tier:'alpha'},
     eldorado:{name:'엘도라도',icon:'🧭',min:2,max:4,page:'online-eldorado.html',tier:'alpha'},
@@ -135,7 +137,7 @@ function ensureSiteFeatures(){
   if(!document.querySelector('link[rel="manifest"]')){const l=document.createElement('link');l.rel='manifest';l.href='./manifest.webmanifest';document.head.appendChild(l);}
   if(!document.querySelector('meta[name="theme-color"]')){const m=document.createElement('meta');m.name='theme-color';m.content='#141922';document.head.appendChild(m);}
   if(!document.querySelector('link[rel="manifest"]')){const l=document.createElement('link');l.rel='manifest';l.href='./manifest.webmanifest';document.head.appendChild(l);}
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=11.4.96',{scope:'./'}).catch(()=>{});
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=11.4.97',{scope:'./'}).catch(()=>{});
 }
 async function installBoardMate(){
   if(deferredInstallPrompt){
@@ -404,6 +406,8 @@ function bindHome(){document.querySelectorAll('[data-play]').forEach(b=>b.onclic
 function renderSolo(){
   shell(`<div class="page-head"><div><h1>🧠 1인플 · AI/솔로</h1><p>BoardMate 안의 게임은 브라우저 로컬 자동 저장을 사용합니다. 외부 공개 게임은 해당 사이트의 저장 기능을 따릅니다.</p></div><div class="actions"><button class="ghost" id="backHome">← 홈</button></div></div>
   <section class="library-grid">
+    <article class="library-card idolalive"><div class="library-icon">🎤</div><h2>Idol Alive</h2><p>히요리·사키·후미노 입문 덱으로 AI 대전과 솔로 챌린지, 2~4인 연습을 즐깁니다.</p><span class="save-badge">💾 로컬 자동 저장 · ALPHA</span><a class="primary link-btn" href="./solo-idolalive.html">AI / 솔로 플레이</a></article>
+    <article class="library-card bullet"><div class="library-icon">💠</div><h2>Bullet</h2><p>에스퍼 볼코바로 AI 대전과 공식 1인 스코어 어택에 도전합니다.</p><span class="save-badge">💾 로컬 자동 저장 · ALPHA</span><a class="primary link-btn" href="./solo-bullet.html">AI / 솔로 플레이</a></article>
     <article class="library-card maskmen"><div class="library-icon">🥊</div><h2>마스크맨</h2><p>3~6인 규칙을 AI들과 연습합니다.</p><span class="save-badge">💾 로컬 자동 저장</span><a class="primary link-btn" href="./solo-maskmen.html">AI와 대전</a></article>
     <article class="library-card acquire"><div class="library-icon">🏙️</div><h2>어콰이어</h2><p>타일 배치, 호텔 체인, 주식과 합병을 AI들과 연습합니다.</p><span class="save-badge">💾 로컬 자동 저장</span><a class="primary link-btn" href="./solo-acquire.html">AI와 대전</a></article>
     <article class="library-card etchinstone"><div class="library-icon">🐉</div><h2>에친스톤의 용들</h2><p>4개 지역과 최후의 여정·용을 돌파하는 1인 손패 관리 모험입니다.</p><span class="save-badge">💾 로컬 자동 저장</span><a class="primary link-btn" href="./solo-etchinstone.html">솔로 플레이</a></article>
@@ -454,7 +458,7 @@ async function renderMyPage(){
 
 async function renderCreateRoom(){
   if(!onlineConfigured())return renderMulti();const me=await authProfile();if(!me){location.hash='#/login';return;}
-  const games=['maskmen','acquire','calico','cascadia','plakoro','powergrid','quacks','mandom','planetx','samurai','eldorado','panam','projectl','airlandsea','thegame','kraken','fantasyrealms','fantasyrealmsgreek','avalon','secrethitler','onenightwerewolf','cryptid'];let selected='maskmen';
+  const games=['maskmen','acquire','calico','cascadia','plakoro','powergrid','quacks','mandom','planetx','samurai','eldorado','panam','projectl','airlandsea','thegame','kraken','fantasyrealms','fantasyrealmsgreek','avalon','secrethitler','onenightwerewolf','cryptid','idolalive','bullet'];let selected='maskmen';
   const tierLabel=(x)=>x.tier==='alpha'?'ALPHA · 보완 필요':x.tier==='beta'?'BETA · 보완 중':'정상 작동';
   const tierClass=(x)=>x.tier==='alpha'?'tier-alpha':x.tier==='beta'?'tier-beta':'tier-stable';
   const renderGame=(g)=>{const x=gameInfo(g);return `<button class="library-card game-choice ${g==='maskmen'?'selected':''}" data-room-game="${g}"><div class="library-icon">${x.icon}</div><div class="game-tier ${tierClass(x)}">${tierLabel(x)}</div><h2>${x.name}</h2><p>${x.min}명부터 · 최대 ${x.max}명</p></button>`;};
@@ -469,6 +473,7 @@ async function renderCreateRoom(){
     const v21Games=['quacks','mandom','samurai','eldorado','panam','projectl','airlandsea','planetx'];
     try{
       let id;
+      if(['idolalive','bullet'].includes(selected)){id=await callRpc('create_boardmate_arcade_room',{p_token:memberToken(),p_title:title,p_game:selected});location.hash=`#/room/${id}`;return;}
       if(selected==='cryptid'){id=await callRpc('create_boardmate_cryptid_room',{p_token:memberToken(),p_title:title});location.hash=`#/room/${id}`;return;}
       try{
         id=await callRpc('create_boardmate_room_v10',{p_token:memberToken(),p_title:title,p_game:selected});
@@ -542,7 +547,7 @@ async function renderRoom(roomId){
     <div class="lobby-actions">${room.status==='open'&&isHost?`<button class="primary" id="startRoom" ${members.length<min?'disabled':''}>${members.length<min?`${min}명부터 시작 가능`:'게임 시작'}</button>`:''}${room.status==='open'?'<button class="danger" id="leaveRoom">방 나가기</button>':''}${room.status==='playing'?`<a class="primary link-btn" href="./${gameInfo(room.game).page||(`online-${room.game}.html`)}?room=${encodeURIComponent(room.id)}">이어하기 / 게임 입장</a><button class="ghost" id="disconnectRoom">나가기 (게임 저장 유지)</button>`:''}</div>
     <p class="pento-tip">게임 상태는 행동할 때마다 Supabase에 자동 저장됩니다. 브라우저를 닫거나 다른 페이지로 나가도 참가 자리는 남으며, 다인플의 ‘진행 중인 게임’에서 다시 들어올 수 있습니다.</p><p class="pento-tip">${['avalon','secrethitler','onenightwerewolf'].includes(room.game)?'이 게임은 실시간 소셜 디덕션 게임입니다. 역할·투표·정책/야간 정보는 각 참가자에게 필요한 정보만 표시됩니다.':room.game==='quacks'?'돌팔이 약장수는 여러 플레이어가 같은 라운드에서 각자 행동하는 동시 진행형 게임입니다. 상태 변경은 자동 동기화됩니다.':'모두가 동시에 접속할 필요는 없습니다. 방 목록에서 ‘내 차례’를 확인하고 자기 차례에 들어오면 됩니다. 모두 접속해 빠르게 진행해도 같은 방식으로 동작합니다.'} 방장은 대기실에서 참가자를 강퇴할 수 있습니다.</p></section>`);
     document.querySelector('#backMulti').onclick=()=>location.hash='#/multi';
-    document.querySelector('#startRoom')?.addEventListener('click',async()=>{try{await callRpc('start_boardmate_room',{p_token:memberToken(),p_room_id:roomId});location.href=`./${gameInfo(room.game).page||(`online-${room.game}.html`)}?room=${encodeURIComponent(room.id)}`;}catch(e){toast(e.message);}});
+    document.querySelector('#startRoom')?.addEventListener('click',async()=>{try{await callRpc(['idolalive','bullet'].includes(room.game)?'boardmate_arcade_start':'start_boardmate_room',{p_token:memberToken(),p_room_id:roomId});location.href=`./${gameInfo(room.game).page||(`online-${room.game}.html`)}?room=${encodeURIComponent(room.id)}`;}catch(e){toast(e.message);}});
     document.querySelector('#leaveRoom')?.addEventListener('click',async()=>{try{await callRpc('leave_boardmate_room',{p_token:memberToken(),p_room_id:roomId});location.hash='#/multi';}catch(e){toast(e.message);}});
     document.querySelector('#disconnectRoom')?.addEventListener('click',async()=>{try{await callRpc('disconnect_boardmate_room',{p_token:memberToken(),p_room_id:roomId});}catch{}location.hash='#/multi';});
     document.querySelectorAll('[data-kick]').forEach(b=>b.onclick=async()=>{if(!confirm('이 참가자를 방에서 내보낼까요?'))return;try{await callRpc('kick_boardmate_room_member',{p_token:memberToken(),p_room_id:roomId,p_user_id:b.dataset.kick});await draw();}catch(e){toast(e.message);}});
