@@ -203,3 +203,79 @@ summary{cursor:pointer;color:#e0e8ed;font-weight:650}
 .roster-grid button:focus-visible,.picks button:focus-visible{outline:2px solid white;outline-offset:2px}
 .song-tile.voice-3{--voice:#f09ed1}.song-tile.voice-4{--voice:#aab4ff}.song-tile.voice-5{--voice:#a4e9ee}
 .song-tile.voice-6{--voice:#ff907e}.song-tile.voice-7{--voice:#eed096}.song-tile.voice-8{--voice:#d3a8ff}
+
+/* Local game setup and the current boss telegraph. */
+.online-link{display:flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:12px;min-height:44px;color:var(--accent);font-size:14px;text-decoration:none}
+.online-link:hover,.online-link:focus-visible{background:#29434a}
+.encounter{border:1px solid #7b495e;background:linear-gradient(105deg,#342433,#252533);border-radius:16px;padding:16px;margin:16px 0}
+.encounter h2{margin:0;color:#ffe7ef;font-size:18px}
+.encounter .eyebrow,.encounter label{color:#ffb2c7;font-size:12px;font-weight:700}
+.boss-picker,.boss-head{display:flex;align-items:center;gap:14px}
+.boss-picker{margin:12px 0}
+.boss-picker>div{min-width:0;flex:1}
+.boss-picker select{display:block;width:100%;margin-top:4px;font-size:15px}
+.boss-picker p,.encounter p{font-size:13px;line-height:1.6;margin:7px 0}
+.encounter .portrait{width:66px;height:66px;object-fit:cover;border-radius:14px;flex:none;box-shadow:0 0 0 1px #ffa7c659}
+.boss-live .portrait{width:48px;height:48px}
+.boss-head{flex-wrap:wrap}
+.boss-meter{margin-left:auto;display:grid;min-width:180px;gap:6px;font-size:14px}
+.boss-meter progress{height:10px;background:#161622;border-radius:8px;accent-color:#f48aa9;width:100%;border:0;overflow:hidden}
+.boss-meter progress::-webkit-progress-value{background:linear-gradient(90deg,#e44b77,#ffa982)}
+.boss-meter progress::-webkit-progress-bar{background:#151720}
+.boss-cards{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(255px,100%),1fr))}
+.boss-pattern{display:flex;align-items:center;gap:12px;border:1px solid #73394d;background:#1d1b26;padding:10px;border-radius:12px;line-height:1.55;font-size:13px;word-break:keep-all}
+.boss-pattern strong{font-size:12px;color:#ffb4a5}
+.boss-pattern.met{border-color:#3e9b8b}
+.boss-pattern.met strong{color:#7be7cc}
+.boss-pattern .small{padding:4px 8px;margin-top:4px;min-height:28px}
+.boss-grid{display:grid;grid-template-columns:repeat(var(--cols),18px);justify-content:center;flex:none;min-width:65px}
+.boss-grid .slot{font-size:12px;width:18px;height:18px}
+.boss-condition{width:95px;flex:none;text-align:center;color:#ffdeaf}
+.encounter details{margin-top:8px;font-size:13px}
+.encounter .hint{color:#ccc2cc}
+@media(max-width:540px){
+ .boss-meter{flex-basis:100%;margin:0}
+ .boss-picker .portrait{width:46px;height:46px}
+ .boss-head,.boss-picker{gap:9px}
+ .boss-picker select{font-size:13px}
+ .encounter{padding:11px}
+ .boss-grid{grid-template-columns:repeat(var(--cols),16px)}
+ .boss-grid .slot{width:16px;height:16px;font-size:11px}
+}
+
+.hero.playing{margin:0 0 12px}
+.hero.playing .sub{display:none}
+.hero.playing h1{font-size:24px;margin:2px 0}
+.hero.playing .portrait{width:46px}
+.boss-layout{gap:13px;grid-template-columns:minmax(0,1fr)}
+.boss-layout>div.stack{display:contents}
+.boss-layout .boss-live{margin:0}
+.boss-layout .panel{padding:15px}
+.boss-layout .metrics{justify-content:space-between;margin:5px 0 12px}
+.boss-layout .selection{padding:9px;margin:10px 0}
+.boss-layout .hitbox{padding:5px}
+.boss-layout .boss-board{display:flex;flex-direction:column}
+.boss-layout .draw-actions{order:-1;justify-content:space-between;margin-bottom:10px}
+.boss-layout .draw-actions .primary{flex:auto}
+.boss-layout .bullet-board{gap:6px;padding:10px}
+.boss-layout .board-wrap{max-width:clamp(270px,39vh,385px)}
+.boss-layout .statusline h2{margin:0}
+.boss-layout .boss-board>p.hint{margin:6px 0 0}
+.boss-layout .pattern-help{line-height:1.5}
+.boss-layout .patterns{grid-template-columns:repeat(auto-fit,minmax(min(118px,100%),1fr))}
+@media(min-width:901px){
+ .boss-layout{grid-template-columns:minmax(355px,.85fr) minmax(0,1.35fr);grid-template-rows:auto auto 1fr}
+ .boss-layout .boss-board{grid-area:1/1/4/2;position:sticky;top:55px}
+ .boss-layout .boss-live,.boss-layout .boss-hand,.boss-layout>aside{grid-column:2}
+ .boss-layout>aside{gap:13px}
+ .boss-layout .pattern-figure{min-height:100px}
+}
+@media(max-width:540px){
+ .hero.playing .portrait{width:37px}
+ .boss-layout .boss-board{padding:11px}
+ .boss-layout .draw-actions button{font-size:13px;padding:8px}
+ .boss-layout .board-wrap{max-width:325px}
+ .boss-layout .boss-grid{min-width:45px}
+ .boss-layout .patterns{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .setup .row label{min-width:0;max-width:100%}
+}

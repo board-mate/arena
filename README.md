@@ -4,9 +4,13 @@
 
 <h1 align="center">🎲 BoardMate Arena</h1>
 <p align="center"><strong>모임에서 바로 열어 같이 플레이하는 온라인 보드게임 아레나</strong></p>
-<p align="center">v11.4.98 · Idol Alive + Bullet ALPHA</p>
+<p align="center">v11.4.99 · Idol Alive + Bullet ALPHA</p>
 
 ---
+
+## v11.4.99 — 1인플과 다인플
+
+불릿은 1인 보스전과 2~4인 개인전, 아이돌 얼라이브는 본인과 AI 1~3명이 함께하는 2~4인 AI전과 2~4인 다인플을 지원합니다. [모드별 사용 방법과 보스 목록](README_V11_4_99_MODES.md)
 
 ## v11.4.98 — 캐릭터 선택
 

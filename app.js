@@ -20,7 +20,7 @@ const unlockAlarmAudio=(...a)=>__alarmApi.unlockAlarmAudio(...a);
 window.__boardmateAppStarted=true;
 (async()=>{
   try{
-    const mod=await import('./alarm.js?v=11.4.98');
+    const mod=await import('./alarm.js?v=11.4.99');
     for(const key of Object.keys(__alarmApi)) if(typeof mod[key]==='function') __alarmApi[key]=mod[key];
     window.dispatchEvent(new Event('boardmate:alarm-ready'));
   }catch(err){
@@ -137,7 +137,7 @@ function ensureSiteFeatures(){
   if(!document.querySelector('link[rel="manifest"]')){const l=document.createElement('link');l.rel='manifest';l.href='./manifest.webmanifest';document.head.appendChild(l);}
   if(!document.querySelector('meta[name="theme-color"]')){const m=document.createElement('meta');m.name='theme-color';m.content='#141922';document.head.appendChild(m);}
   if(!document.querySelector('link[rel="manifest"]')){const l=document.createElement('link');l.rel='manifest';l.href='./manifest.webmanifest';document.head.appendChild(l);}
-  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=11.4.98',{scope:'./'}).catch(()=>{});
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js?v=11.4.99',{scope:'./'}).catch(()=>{});
 }
 async function installBoardMate(){
   if(deferredInstallPrompt){
@@ -406,8 +406,8 @@ function bindHome(){document.querySelectorAll('[data-play]').forEach(b=>b.onclic
 function renderSolo(){
   shell(`<div class="page-head"><div><h1>🧠 1인플 · AI/솔로</h1><p>BoardMate 안의 게임은 브라우저 로컬 자동 저장을 사용합니다. 외부 공개 게임은 해당 사이트의 저장 기능을 따릅니다.</p></div><div class="actions"><button class="ghost" id="backHome">← 홈</button></div></div>
   <section class="library-grid">
-    <article class="library-card idolalive"><div class="library-icon">🎤</div><h2>Idol Alive</h2><p>아이돌 9명 중 3명을 골라 AI 대전과 솔로 챌린지, 2~4인 연습을 즐깁니다.</p><span class="save-badge">💾 로컬 자동 저장 · ALPHA</span><a class="primary link-btn" href="./solo-idolalive.html">AI / 솔로 플레이</a></article>
-    <article class="library-card bullet"><div class="library-icon">💠</div><h2>Bullet</h2><p>캐릭터 16명 중 하나를 골라 AI 대전, 스코어 어택, 2~4인 플레이에 도전합니다.</p><span class="save-badge">💾 로컬 자동 저장 · ALPHA</span><a class="primary link-btn" href="./solo-bullet.html">AI / 솔로 플레이</a></article>
+    <article class="library-card idolalive"><div class="library-icon">🎤</div><h2>Idol Alive</h2><p>나와 AI 1~3명이 펼치는 2~4인 대전입니다. 아이돌 9명 중 3명으로 내 유닛을 만드세요.</p><span class="save-badge">💾 로컬 자동 저장 · ALPHA</span><a class="primary link-btn" href="./solo-idolalive.html">AI전 시작</a></article>
+    <article class="library-card bullet"><div class="library-icon">💠</div><h2>Bullet</h2><p>캐릭터 16명 중 한 명을 골라 보스에 도전하세요. 다인플에서는 2~4인 개인전을 즐길 수 있습니다.</p><span class="save-badge">💾 로컬 자동 저장 · ALPHA</span><a class="primary link-btn" href="./solo-bullet.html">보스전 시작</a></article>
     <article class="library-card maskmen"><div class="library-icon">🥊</div><h2>마스크맨</h2><p>3~6인 규칙을 AI들과 연습합니다.</p><span class="save-badge">💾 로컬 자동 저장</span><a class="primary link-btn" href="./solo-maskmen.html">AI와 대전</a></article>
     <article class="library-card acquire"><div class="library-icon">🏙️</div><h2>어콰이어</h2><p>타일 배치, 호텔 체인, 주식과 합병을 AI들과 연습합니다.</p><span class="save-badge">💾 로컬 자동 저장</span><a class="primary link-btn" href="./solo-acquire.html">AI와 대전</a></article>
     <article class="library-card etchinstone"><div class="library-icon">🐉</div><h2>에친스톤의 용들</h2><p>4개 지역과 최후의 여정·용을 돌파하는 1인 손패 관리 모험입니다.</p><span class="save-badge">💾 로컬 자동 저장</span><a class="primary link-btn" href="./solo-etchinstone.html">솔로 플레이</a></article>
@@ -456,14 +456,14 @@ async function renderMyPage(){
   }
 }
 
-async function renderCreateRoom(){
+async function renderCreateRoom(preselected){
   if(!onlineConfigured())return renderMulti();const me=await authProfile();if(!me){location.hash='#/login';return;}
-  const games=['maskmen','acquire','calico','cascadia','plakoro','powergrid','quacks','mandom','planetx','samurai','eldorado','panam','projectl','airlandsea','thegame','kraken','fantasyrealms','fantasyrealmsgreek','avalon','secrethitler','onenightwerewolf','cryptid','idolalive','bullet'];let selected='maskmen';
+  const games=['maskmen','acquire','calico','cascadia','plakoro','powergrid','quacks','mandom','planetx','samurai','eldorado','panam','projectl','airlandsea','thegame','kraken','fantasyrealms','fantasyrealmsgreek','avalon','secrethitler','onenightwerewolf','cryptid','idolalive','bullet'];let selected=games.includes(preselected)?preselected:'maskmen';
   const tierLabel=(x)=>x.tier==='alpha'?'ALPHA · 보완 필요':x.tier==='beta'?'BETA · 보완 중':'정상 작동';
   const tierClass=(x)=>x.tier==='alpha'?'tier-alpha':x.tier==='beta'?'tier-beta':'tier-stable';
-  const renderGame=(g)=>{const x=gameInfo(g);return `<button class="library-card game-choice ${g==='maskmen'?'selected':''}" data-room-game="${g}"><div class="library-icon">${x.icon}</div><div class="game-tier ${tierClass(x)}">${tierLabel(x)}</div><h2>${x.name}</h2><p>${x.min}명부터 · 최대 ${x.max}명</p></button>`;};
+  const renderGame=(g)=>{const x=gameInfo(g);return `<button class="library-card game-choice ${g===selected?'selected':''}" data-room-game="${g}"><div class="library-icon">${x.icon}</div><div class="game-tier ${tierClass(x)}">${tierLabel(x)}</div><h2>${x.name}</h2><p>${g==='bullet'?'개인전 · 2~4명':g==='idolalive'?'다인플 · 2~4명':`${x.min}명부터 · 최대 ${x.max}명`}</p></button>`;};
   const stable=games.filter(g=>!gameInfo(g).tier), alpha=games.filter(g=>gameInfo(g).tier==='alpha'), beta=games.filter(g=>gameInfo(g).tier==='beta');
-  shell(`<div class="page-head"><div><h1>➕ 새 방 만들기</h1><p>게임을 고르고 바로 방을 만드세요. 제목을 비우면 닉네임과 게임 이름으로 자동 생성됩니다.</p></div><div class="actions"><button class="ghost" id="backMulti">← 방 목록</button></div></div><section class="room-maker"><label>방 제목 <small>선택 사항</small></label><input id="roomTitle" maxlength="40" placeholder="비워두면 예: ${esc(me.nickname)}의 마스크맨 한 판"><div class="turn-system-note"><b>⏳ 모든 게임은 BoardMate Supabase 방 + Realtime</b><span>게임 상태에 따라 정상 작동 / ALPHA / BETA를 구분합니다.</span></div><h2>정상 작동 게임</h2><div class="game-tier-grid library-grid compact-games">${stable.map(renderGame).join('')}</div><h2 class="game-section-alpha">ALPHA · 보완 필요</h2><div class="game-tier-grid library-grid compact-games">${alpha.map(renderGame).join('')}</div><h2 class="game-section-beta">BETA · 보완 중</h2><div class="game-tier-grid library-grid compact-games">${beta.map(renderGame).join('')}</div><button class="primary create-room-submit" id="createRoomBtn">선택한 게임으로 방 만들기</button><div id="roomStatus" class="bonus-note"></div></section>`);
+  shell(`<div class="page-head"><div><h1>➕ 새 방 만들기</h1><p>게임을 고르고 바로 방을 만드세요. 제목을 비우면 닉네임과 게임 이름으로 자동 생성됩니다.</p></div><div class="actions"><button class="ghost" id="backMulti">← 방 목록</button></div></div><section class="room-maker"><label>방 제목 <small>선택 사항</small></label><input id="roomTitle" maxlength="40" placeholder="비워두면 예: ${esc(me.nickname)}의 ${esc(gameInfo(selected).name)} 한 판"><div class="turn-system-note"><b>⏳ 모든 게임은 BoardMate Supabase 방 + Realtime</b><span>게임 상태에 따라 정상 작동 / ALPHA / BETA를 구분합니다.</span></div><h2>정상 작동 게임</h2><div class="game-tier-grid library-grid compact-games">${stable.map(renderGame).join('')}</div><h2 class="game-section-alpha">ALPHA · 보완 필요</h2><div class="game-tier-grid library-grid compact-games">${alpha.map(renderGame).join('')}</div><h2 class="game-section-beta">BETA · 보완 중</h2><div class="game-tier-grid library-grid compact-games">${beta.map(renderGame).join('')}</div><button class="primary create-room-submit" id="createRoomBtn">선택한 게임으로 방 만들기</button><div id="roomStatus" class="bonus-note"></div></section>`);
   document.querySelector('#backMulti').onclick=()=>location.hash='#/multi';
   document.querySelectorAll('[data-room-game]').forEach(b=>b.onclick=()=>{selected=b.dataset.roomGame;document.querySelectorAll('[data-room-game]').forEach(x=>x.classList.toggle('selected',x===b));const title=document.querySelector('#roomTitle');if(!title.value)title.placeholder=`비워두면 예: ${me.nickname}의 ${gameInfo(selected).name} 한 판`;});
   document.querySelector('#createRoomBtn').onclick=async()=>{
@@ -604,7 +604,7 @@ async function router(){
   if(route==='login')return renderLoginPage();
   if(route==='mypage')return renderMyPage();
   if(route==='multi')return renderMulti();
-  if(route==='new-room')return renderCreateRoom();
+  if(route==='new-room'||route==='new-room/bullet'||route==='new-room/idolalive')return renderCreateRoom(route.split('/')[1]);
   if(route==='install')return renderInfoPage('install');
   if(route==='usage')return renderInfoPage('usage');
   if(route==='copyright')return renderInfoPage('copyright');

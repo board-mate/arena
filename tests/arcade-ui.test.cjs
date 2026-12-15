@@ -1,7 +1,7 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {fixture}=require('./arcade-ui-fixture.cjs');
 test('actual local UI starts Idol solo, plays a song, persists and resumes the same state',async()=>{
- const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');const ui=await fixture().load(E,D);assert.match(ui.html(),/공식 솔로 규칙이 아닙니다/);await ui.click('#newGame');await ui.click('[data-center]',0);assert.match(ui.html(),/관객석/);await ui.click('[data-card]',0);await ui.click('#songVol');assert.equal(ui.run('raw.players[0].memory.length'),1);assert.equal(ui.store.size,1);const before=ui.run('JSON.stringify(raw)');
+ const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');const ui=await fixture().load(E,D);assert.match(ui.html(),/나 1명 \+ AI 1명/);await ui.click('#newGame');await ui.click('[data-center]',0);assert.match(ui.html(),/관객석/);await ui.click('[data-card]',0);await ui.click('#songVol');assert.equal(ui.run('raw.players[0].memory.length'),1);assert.equal(ui.store.size,1);const before=ui.run('JSON.stringify(raw)');
  const next=await fixture({store:ui.store}).load(E,D);await next.click('#resume');assert.equal(next.run('JSON.stringify(raw)'),before);await next.click('#private');assert.match(next.html(),/손패를 가렸습니다/);
  for(const m of next.html().matchAll(/src="(\.\/assets\/[^"?]+)/g))assert.ok(fs.existsSync(path.resolve(__dirname,'..',m[1])),m[1]);
 });
@@ -79,7 +79,7 @@ test('only the supplied 16 Bullet characters are offered and each can start solo
   await ui.click('[data-hero]',id);await ui.click('#newGame');assert.equal(ui.run('person().hero'),id);
   assert.ok(ui.html().includes(h.name));assert.equal(ui.app.querySelectorAll('[data-pattern]').length,h.hand);
  }
- for(const query of ['?mode=ai','?mode=hotseat']){
+ for(const query of ['?mode=hotseat']){
   const ui=await fixture({game:'bullet',query}).load(E,D);
   await ui.click('[data-hero]',5);await ui.click('[data-pick-seat]',1);await ui.click('[data-hero]',12);await ui.click('#newGame');
   assert.equal(ui.run("raw.players.map(p=>p.hero).join(',')"),'5,12');

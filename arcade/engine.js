@@ -1,24 +1,40 @@
-import {IDOLS,SONGS,EVENTS,FANS,PATTERNS,HEROES} from './data.js?v=11.4.98';
+import {BOSSES,bossPatterns,bossProfile,bossBonus,bossRound,bossForbidden,sendBoss,startBoss} from './boss.js?v=11.4.99';
+export {BOSSES,bossPatterns,bossProfile,bossForbidden};
+import {IDOLS,SONGS,EVENTS,FANS,PATTERNS,HEROES} from './data.js?v=11.4.99';
 export const clone=x=>JSON.parse(JSON.stringify(x));
 const need=(yes,message)=>{if(!yes)throw Error(message);};
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 const note=(s,message)=>{s.log.push(message);s.log=s.log.slice(-70);};
 const index=(n,length)=>Number.isInteger(n)&&n>=0&&n<length;
 export function score(p){return p.fans.reduce((v,c)=>v+(c.kind===7?(p.unit?.includes(6)?1:0):FANS[c.kind].points),0);}
-export function createGame(game,people,{mode='ai'}={},rng=Math.random){
+export function createGame(game,people,{mode='ai',boss,count=2}={},rng=Math.random){
  need(['idolalive','bullet'].includes(game),'지원하지 않는 게임');need(people.length>=1&&people.length<=4,'1~4인 게임입니다.');
+ const soloAI=game==='idolalive'&&(people.length===1||mode==='solo');
+ if(soloAI){
+  if(people.length>1)count=people.length;
+  need((mode==='solo'||mode==='ai')&&[2,3,4].includes(count),'AI를 포함해 총 2~4명입니다.');
+  mode='ai';
+  people=[people[0],...Array.from({length:count-1},(_,i)=>({name:'AI '+(i+1),user_id:'local-'+(i+1),ai:true}))];
+ }
+ if(mode==='boss'||game==='bullet'&&mode==='solo')need(game==='bullet'&&people.length===1,'보스전은 1인 전용입니다.');
+ if(['hotseat','online'].includes(mode))need(people.length>=2,'다인플은 2~4명입니다.');
  const s={version:1,game,mode,phase:game==='idolalive'?'setup':'play',round:1,current:0,over:false,winners:[],log:[]};
  if(game==='idolalive'){
   s.audienceDeck=shuffle(Array.from({length:people.length>2?56:28},(_,id)=>{let n=id%28;const kind=n<6?0:n<12?1:n<18?2:n<24?3:n<27?4:5;return {id,kind};}),rng);
   s.audience=Array(people.length<=2?3:people.length*2).fill(null);s.reporter=false;s.reportersSeen=[];s.finalRound=false;
   s.players=people.map((p,i)=>({...p,center:null,vol:0,cheer:0,used:[false,false,false],hand:[],deck:shuffle(Array.from({length:18},(_,j)=>j%9),rng),memory:[],discard:[],fans:[],events:[0,1,2],boost:0,magic:false,discount:false,turns:0}));
   refillAudience(s);note(s,'유닛 3명과 센터를 선택하세요.');
+  if(soloAI)for(let i=1;i<people.length;i++){
+   const unit=shuffle(IDOLS.map((_,j)=>j),rng).slice(0,3);
+   idolAction(s,i,{type:'center',unit,id:unit[0]},rng);
+  }
  }else{
   s.intensity=1;s.soloCleared=[];s.powerDeck=shuffle(Array.from({length:27},(_,i)=>i%9),rng);s.powerDiscard=[];s.powerMarket=people.length>1?s.powerDeck.splice(0,people.length):[];
   s.center=shuffle(Array.from({length:140},(_,id)=>{const n=id%28;return {id,color:Math.floor(id/28),value:n<8?1:n<16?2:n<24?3:4,star:n%8>=6||n>=26};}),rng);
   s.players=people.map(p=>({...p,life:4,ap:7,board:Array(30).fill(null),hit:[],current:s.center.splice(0,10),incoming:[],hand:[],deck:[],discard:[],powerups:[],ready:false,out:false}));
   for(const p of s.players)assignHero(p,p.hero??0,rng);
-  note(s,'시간 제한 없는 개인전 · 캐릭터별 패턴 덱');
+  if(people.length===1)startBoss(s,boss??BOSSES.find(c=>c.hero!==s.players[0].hero).hero,rng);
+  else note(s,'시간 제한 없는 개인전 · 캐릭터별 패턴 덱');
  }return s;
 }
 function audienceSlots(s,seat){return s.players.length<=2?[0,1,2]:[2*seat+2,2*seat+1,2*seat].map(i=>i%s.audience.length);}
@@ -158,7 +174,19 @@ function assignHero(p,id,rng){
 function drawPatterns(p,n,rng){while(n-->0){if(!p.deck.length){p.deck=shuffle(p.discard.splice(0),rng);}if(!p.deck.length)break;p.hand.push(p.deck.pop());}}
 function takeCenter(s,n){need(s.center.length>=n,'공급처 소진');return s.center.splice(-n,n);}
 export function nextAlive(s,seat){for(let k=1;k<=s.players.length;k++){const j=(seat+k)%s.players.length;if(!s.players[j].out)return j;}return seat;}
-function clearBullets(s,seat,indices){const p=s.players[seat],got=[];for(const i of indices){if(p.board[i]){got.push(p.board[i]);p.board[i]=null;}}p.ap=Math.min(profile(p).ap,p.ap+got.filter(b=>b.star&&!b.wild).length);for(const b of got)delete b.wild;if(s.players.length===1)s.soloCleared.push(...got);else s.players[nextAlive(s,seat)].incoming.push(...got);return got.length;}
+function clearBullets(s,seat,indices){
+ const p=s.players[seat],got=[];
+ for(const i of indices)if(p.board[i]){got.push(p.board[i]);p.board[i]=null;}
+ const stars=got.filter(b=>b.star&&!b.wild&&!b.blank&&!bossForbidden(s,b)).length;
+ p.ap=Math.min(profile(p).ap,p.ap+stars);
+ if(s.boss)sendBoss(s,got);
+ else{
+  for(const b of got)delete b.wild;
+  if(s.players.length===1)s.soloCleared.push(...got);
+  else s.players[nextAlive(s,seat)].incoming.push(...got);
+ }
+ return got.length;
+}
 function pushResult(p,c,x,y){
  const board=p.board.slice(),cleared=[];
  const jobs=c.push.map(([dx,dy,k])=>({x:x+dx,y:y+dy,k,b:board[(y+dy)*5+x+dx]})).filter(j=>j.b);
@@ -187,8 +215,9 @@ export function patternCells(p,id,x,y){
   const i=at(dx,dy),b=p.board[i],marker=p.markers?.includes(i);
   if(kind==='target'||kind==='scope'){if(!marker||kind==='target'&&!b)return null;continue;}
   if(kind==='empty'){if(b||p.hero===2&&marker)return null;continue;}
-  if(kind==='sum'||kind==='add'){if(!b&&kind==='add')return null;total+=b?.value||0;continue;}
+  if(kind==='sum'||kind==='add'){if(!b&&kind==='add')return null;total+=b?.blank?0:(b?.value||0);continue;}
   if(!b){if(p.hero===2&&marker&&kind==='any')continue;return null;}
+  if(b.blank&&kind!=='any'&&kind!=='both')return null;
   const color=['red','blue','green','yellow','pink'].indexOf(kind);
   if(color!==-1&&!b.wild&&b.color!==color)return null;
   if(/^[1-4]$/.test(kind)&&(b.wild||b.value!==Number(kind))&&!(p.hero===5&&b.value===3))return null;
@@ -202,16 +231,16 @@ export function patternCells(p,id,x,y){
  if(c.push?.length)return pushResult(p,c,x,y).cleared.map(b=>p.board.indexOf(b));
  const hits=c.clear.map(([dx,dy])=>at(dx,dy));
  if(c.also)hits.push(at(...c.also));
- if(p.hero===5&&p.combo===2)for(let i=0;i<30;i++)if(p.board[i]?.value===3&&!hits.includes(i))hits.push(i);
- if(p.hero===14&&p.mood===1){const i=p.board.findLastIndex((b,k)=>b?.value===2&&!hits.includes(k));if(i>=0)hits.push(i);}
+ if(p.hero===5&&p.combo===2)for(let i=0;i<30;i++)if(p.board[i]?.value===3&&!p.board[i].blank&&!hits.includes(i))hits.push(i);
+ if(p.hero===14&&p.mood===1){const i=p.board.findLastIndex((b,k)=>b?.value===2&&!b.blank&&!hits.includes(k));if(i>=0)hits.push(i);}
  return hits;
 }
-function placeBullet(s,p){
+function placeBullet(s,p,forcedColor){
  let b=p.current.pop();if(!b){if(s.sudden){need(s.center.length,'공급처 소진');b=s.center.pop();}else return;}
- const col=p.colors?p.colors.indexOf(b.color):b.color;
- let n=0,at=-1;for(let y=0;y<6;y++)if(!p.board[y*5+col]&&!(p.hero===2&&p.markers.includes(y*5+col))&&++n===(p.hero===14&&p.mood===3?4:b.value)){at=y*5+col;break;}
+ const color=forcedColor??b.color,col=p.colors?p.colors.indexOf(color):color;
+ let n=0,at=-1;for(let y=0;y<6;y++)if(!p.board[y*5+col]&&!(p.hero===2&&p.markers.includes(y*5+col))&&++n===(p.hero===14&&p.mood===3?4:b.value)+(s.boss?.depth||0)){at=y*5+col;break;}
  if(at<0){
-  if(p.hero===7&&PATTERNS[p.discard.at(-1)]?.shield===b.color){if(s.players.length===1)s.soloCleared.push(b);else s.players[nextAlive(s,s.players.indexOf(p))].incoming.push(b);}
+  if(p.hero===7&&PATTERNS[p.discard.at(-1)]?.shield===b.color){if(s.boss)sendBoss(s,[b]);else if(s.players.length===1)s.soloCleared.push(b);else s.players[nextAlive(s,s.players.indexOf(p))].incoming.push(b);}
   else if(p.hero===14&&p.mood===2&&b.value===3)s.center.unshift(b);
   else{p.life--;p.hit.push(b);if(p.life<=0)p.ready=true;}
  }else p.board[at]=b;
@@ -248,11 +277,15 @@ function power(s,seat,id,a,rng){const p=s.players[seat],cells=a.cells||[],validC
 function bulletAction(s,seat,a,rng){
  const p=s.players[seat];
  if(s.phase==='setup'){need(a.type==='hero'&&p.hero===null,'캐릭터를 선택하세요.');assignHero(p,a.id,rng);if(s.players.every(q=>q.hero!=null))s.phase='play';return;}
- const h=profile(p);need(!p.out&&!p.ready,'라운드를 마쳤거나 탈락했습니다.');if(s.sudden)need(a.type==='draw','서든 데스에서는 총알만 뽑습니다.');
+ const h=profile(p),startAP=p.ap;need(!p.out&&!p.ready,'라운드를 마쳤거나 탈락했습니다.');if(s.sudden)need(a.type==='draw','서든 데스에서는 총알만 뽑습니다.');
+ if(a.type==='order'){
+  const active=s.boss?.active;need(active&&index(a.card,active.length)&&a.card>0,'처리할 패턴을 선택하세요.');
+  active.unshift(...active.splice(a.card,1));return;
+ }
  if(a.type==='draw'){need(p.current.length||s.sudden,'현재 주머니가 비었습니다.');placeBullet(s,p);}
  else if(a.type==='skill'){
   const i=a.from,j=a.to,b=index(i,30)&&p.board[i];
-  if(p.hero===1){need(b&&!b.wild&&p.ap>=1,'뒤집을 탄환과 AP가 필요합니다.');p.ap--;b.wild=true;}
+  if(p.hero===1){need(b&&!b.wild&&!b.blank&&p.ap>=1,'뒤집을 탄환과 AP가 필요합니다.');p.ap--;b.wild=true;}
   else if(p.hero===2||p.hero===4){const k=p.hero===2?0:a.marker;need(index(k,p.markers.length)&&p.ap&&index(j,30)&&!p.markers.includes(j)&&(!p.board[j]||p.hero===4),'마커를 옮길 칸을 선택하세요.');p.ap--;p.markers[k]=j;}
   else if(p.hero===8){need(b&&p.discard.length>=2,'버린 패턴 2장과 탄환을 선택하세요.');p.discard.splice(-2);clearBullets(s,seat,[i]);}
   else if(p.hero===11){need(p.ap&&index(i,5)&&index(j,5)&&i!==j,'서로 다른 두 열을 선택하세요.');p.ap--;[p.colors[i],p.colors[j]]=[p.colors[j],p.colors[i]];}
@@ -261,7 +294,7 @@ function bulletAction(s,seat,a,rng){
   else throw Error('사용할 수 없는 능력입니다.');
  }
  else if(a.type==='move'){
-  need(index(a.from,30)&&p.board[a.from]&&index(a.to,30)&&!p.board[a.to],'총알과 빈 목적지를 선택하세요.');const dx=a.to%5-a.from%5,dy=Math.floor(a.to/5)-Math.floor(a.from/5);const diagonal=p.hero===1&&Math.abs(dx)===Math.abs(dy),free=p.hero===14&&p.mood===0&&p.board[a.from].value===1;
+  need(index(a.from,30)&&p.board[a.from]&&index(a.to,30)&&!p.board[a.to],'총알과 빈 목적지를 선택하세요.');const dx=a.to%5-a.from%5,dy=Math.floor(a.to/5)-Math.floor(a.from/5);const diagonal=p.hero===1&&Math.abs(dx)===Math.abs(dy),free=p.hero===14&&p.mood===0&&!p.board[a.from].blank&&p.board[a.from].value===1;
   need(((dx===0)!==(dy===0)||diagonal||free)&&!(p.hero===2&&p.markers.includes(a.to)),'한 방향으로만 이동합니다.');
   const cost=free?1:Math.max(1,(diagonal?Math.abs(dx):dy<0?-dy*(p.hero===15?1:2):dy>0?(a.drop?2:dy):Math.abs(dx))-(p.hero===13&&p.die>=4?1:0));need(p.ap>=cost,'AP가 부족합니다.');p.ap-=cost;p.board[a.to]=p.board[a.from];p.board[a.from]=null;
  }else if(a.type==='pattern'){
@@ -276,15 +309,23 @@ function bulletAction(s,seat,a,rng){
   need(p.current.length===0,'현재 주머니의 총알을 모두 배치하세요.');need(p.hand.length<=h.hand,'초과 패턴을 버리세요.');
   if(p.hero===10&&p.combo){const count=p.combo>=10?14:p.combo>=7?10:p.combo>=4?7:5;clearBullets(s,seat,Array.from({length:30},(_,i)=>29-i).filter(i=>p.board[i]).slice(0,count));p.deck=shuffle(p.deck.concat(p.discard.splice(0)),rng);}
   if(s.players.length>1&&s.powerMarket.length){need(index(a.power,s.powerMarket.length),'가져올 강화를 선택하세요.');const id=s.powerMarket.splice(a.power,1)[0];let keep=true;if(p.powerups.length>=3){need(index(a.replace,4),'교체하거나 버릴 강화를 선택하세요.');if(a.replace===3){s.powerDiscard.push(id);keep=false;}else s.powerDiscard.push(p.powerups.splice(a.replace,1)[0]);}if(keep)p.powerups.push(id);}
-  drawPatterns(p,h.hand-p.hand.length,rng);const n=s.intensity+(s.players.length===1?s.soloCleared.length:0);p.current=takeCenter(s,n);if(s.players.length===1)s.center.push(...s.soloCleared.splice(0));p.ready=true;
- }else throw Error('지원하지 않는 행동');cleanupBullet(s,rng);
+  drawPatterns(p,h.hand-p.hand.length,rng);
+  if(s.boss){bossRound(s,rng,placeBullet,h.ap);return;}
+  const n=s.intensity+(s.players.length===1?s.soloCleared.length:0);p.current=takeCenter(s,n);if(s.players.length===1)s.center.push(...s.soloCleared.splice(0));p.ready=true;
+ }else throw Error('지원하지 않는 행동');
+ if(s.boss){
+  if(!p.life)bossRound(s,rng,placeBullet,h.ap);
+  else bossBonus(s,Math.max(0,startAP-p.ap));
+  return;
+ }
+ cleanupBullet(s,rng);
 }
 export function applyAction(state,seat,a,rng=Math.random){
  const s=clone(state);need(!s.over,'종료된 게임입니다.');need(index(seat,s.players.length),'참가자가 아닙니다.');need(a&&typeof a==='object','행동이 필요합니다.');
  if(s.game==='idolalive')idolAction(s,seat,a,rng);else{try{bulletAction(s,seat,a,rng);}catch(e){if(e.message!=='공급처 소진')throw e;s.winners=[];s.reason='공급처 소진 · 무승부';finishBullet(s);}}return s;
 }
 export function viewGame(s,seat){const v=clone(s);if(v.game==='idolalive'){if(s.current===seat&&s.players[seat].center===4&&s.players[seat].opening)v.peek=s.audienceDeck.at(-1)?.kind;
- v.audienceDeckCount=v.audienceDeck.length;delete v.audienceDeck;v.players.forEach((p,i)=>{p.deckCount=p.deck.length;delete p.deck;if(i!==seat){p.handCount=p.hand.length;delete p.hand;}});}else{v.centerCount=v.center.length;delete v.center;v.soloClearedCount=v.soloCleared.length;delete v.soloCleared;delete v.powerDeck;v.players.forEach(p=>{p.currentCount=p.current.length;p.incomingCount=p.incoming.length;delete p.current;delete p.incoming;delete p.deck;});}return v;}
+ v.audienceDeckCount=v.audienceDeck.length;delete v.audienceDeck;v.players.forEach((p,i)=>{p.deckCount=p.deck.length;delete p.deck;if(i!==seat){p.handCount=p.hand.length;delete p.hand;}});}else{v.centerCount=v.center.length;delete v.center;v.soloClearedCount=v.soloCleared.length;delete v.soloCleared;delete v.powerDeck;if(v.boss){v.boss.remaining=v.boss.deck.length;delete v.boss.deck;}v.players.forEach(p=>{p.currentCount=p.current.length;p.incomingCount=p.incoming.length;delete p.current;delete p.incoming;delete p.deck;});}return v;}
 export function aiAction(state,seat){
  const s=viewGame(state,seat),p=s.players[seat];
  if(s.game==='idolalive'){

@@ -5,7 +5,7 @@ const setupIdol=async(n=2)=>{await engine();let s=E.createGame('idolalive',peopl
 const bullet=(id=0,color=0,value=1,star=false)=>({id,color,value,star});
 function assertConservation(s){const all=[...s.center,...s.soloCleared];for(const p of s.players)all.push(...p.board.filter(Boolean),...p.current,...p.incoming,...p.hit);assert.equal(all.length,140);assert.equal(new Set(all.map(b=>b.id)).size,140);}
 test('Idol starter setup, 3–4 player festival audience, center hands and first draws',async()=>{
- await engine();for(const n of [1,2,3,4]){let s=E.createGame('idolalive',people(n),{mode:n===1?'solo':'ai'});for(let i=0;i<n;i++)s=E.applyAction(s,i,{type:'center',id:i%3});assert.equal(s.audience.length,n<=2?3:n*2);assert.equal(s.phase,'play');assert.equal(s.players[0].hand.length,n===2?5:6);assert.equal(s.players[1]?.vol,n>1?(n===2?50:50):undefined);for(const p of s.players)assert.equal(p.deck.length+p.hand.length,18);}
+ await engine();for(const n of [2,3,4]){let s=E.createGame('idolalive',people(n),{mode:'hotseat'});for(let i=0;i<n;i++)s=E.applyAction(s,i,{type:'center',id:i%3});assert.equal(s.audience.length,n<=2?3:n*2);assert.equal(s.phase,'play');assert.equal(s.players[0].hand.length,n===2?5:6);assert.equal(s.players[1]?.vol,n>1?(n===2?50:50):undefined);for(const p of s.players)assert.equal(p.deck.length+p.hand.length,18);}
 });
 test('Idol song costs, VOL threshold, center bonus, singer use and immutability',async()=>{
  let s=await setupIdol();const p=s.players[0];p.hand=[2,0];p.deck=[];p.vol=100;s.audience=[{id:70,kind:0},{id:71,kind:0},{id:72,kind:0}];s.audienceDeck=Array.from({length:8},(_,id)=>({id:80+id,kind:0}));
@@ -25,10 +25,10 @@ test('Idol troublesome fans return another highest card and reporter inserts inf
 test('Idol shifts remaining audience toward the front before refilling the back',async()=>{
  let s=await setupIdol();s.players[0].hand=[0];s.players[0].vol=60;s.audience=[{id:10,kind:0},{id:11,kind:1},{id:12,kind:0}];s.audienceDeck=[{id:13,kind:0}];s=E.applyAction(s,0,{type:'song',card:0,singers:[0],mode:'fan'});assert.deepEqual(s.audience.map(c=>c.id),[11,12,13]);
 });
-test('Idol 2p ends at 20; festival finishes equal turns; solo completes after eight turns',async()=>{
+test('Idol 2p ends at 20; festival finishes equal turns; solo always has AI opponents',async()=>{
  let s=await setupIdol();s.players[0].fans=Array.from({length:20},(_,id)=>({id,kind:0}));s=E.applyAction(s,0,{type:'service',id:0});assert.equal(s.over,true);
  s=await setupIdol(4);s.players[0].fans=Array.from({length:20},(_,id)=>({id,kind:0}));s=E.applyAction(s,0,{type:'service',id:0});assert.equal(s.finalRound,true);assert.equal(s.over,false);for(let i=0;i<4;i++)s=E.applyAction(s,i,{type:'end'});assert.equal(s.over,true);
- s=E.createGame('idolalive',people(1),{mode:'solo'});s=E.applyAction(s,0,{type:'center',id:0});for(let i=0;i<8;i++)s=E.applyAction(s,0,{type:'end'});assert.equal(s.over,true);assert.deepEqual(s.winners,[]);
+ s=E.createGame('idolalive',people(1),{mode:'solo'});assert.equal(s.players.length,2);assert.ok(s.players[1].ai);s=E.applyAction(s,0,{type:'center',id:0});for(let i=0;i<8;i++){s=E.applyAction(s,0,{type:'end'});s=E.applyAction(s,1,{type:'end'});}assert.equal(s.over,false);
 });
 test('Bullet has 140 unique bullets, official value/star distribution, AP, life and hand size',async()=>{
  await engine();for(const n of [1,2,3,4]){const s=E.createGame('bullet',people(n));assertConservation(s);assert.equal(s.center.length,140-10*n);for(const p of s.players){assert.equal(p.hand.length,4);assert.equal(p.life,4);assert.equal(p.ap,7);}const all=[...s.center,...s.players.flatMap(p=>p.current)];assert.deepEqual([1,2,3,4].map(v=>all.filter(b=>b.value===v).length),[40,40,40,20]);assert.equal(all.filter(b=>b.star).length,40);}
@@ -43,9 +43,9 @@ test('Bullet patterns enforce printed orientation, empty spaces, colors, equals,
  assert.deepEqual(E.patternCells(p,0,0,0),[1,2,3]);assert.equal(E.patternCells(p,0,1,0),null);s=E.applyAction(s,0,{type:'pattern',card:0,x:0,y:0});assert.equal(s.players[0].ap,7);assert.equal(s.players[1].incoming.length,1);assert.equal(s.players[0].board[0].id,900);
  p=s.players[0];p.board.fill(null);p.board[5]=bullet(1,0,1);p.board[10]=bullet(2,1,1);assert.equal(E.patternCells(p,8,0,0),null);p.board[10].color=0;assert.ok(E.patternCells(p,8,0,0));p.board.fill(null);p.board[0]=bullet(1,0,2);p.board[2]=bullet(2,0,3);assert.equal(E.patternCells(p,9,0,0),null);p.board[2].value=2;assert.ok(E.patternCells(p,9,0,0));
 });
-test('Bullet round barrier, hand cap, solo intensity, conservation and sudden death',async()=>{
+test('Bullet round barrier, hand cap, boss shield carry-over, conservation and sudden death',async()=>{
  await engine();let s=E.createGame('bullet',people(2));for(const p of s.players){s.center.push(...p.current.splice(0));}s=E.applyAction(s,0,{type:'end',power:0});assert.equal(s.round,1);assert.equal(s.players[0].ready,true);assert.throws(()=>E.applyAction(s,0,{type:'draw'}),/마쳤/);s=E.applyAction(s,1,{type:'end',power:0});assert.equal(s.round,2);assert.equal(s.intensity,2);assertConservation(s);
- s=E.createGame('bullet',people(1),{mode:'solo'});s.center.push(...s.players[0].current.splice(0));s.soloCleared=s.center.splice(0,3);s=E.applyAction(s,0,{type:'end'});assert.equal(s.players[0].current.length,4);assert.equal(s.soloCleared.length,0);assertConservation(s);
+ s=E.createGame('bullet',people(1),{mode:'solo'});s.center.push(...s.players[0].current.splice(0));s.soloCleared=s.center.splice(0,3);s=E.applyAction(s,0,{type:'end'});assert.equal(s.players[0].current.length,1);assert.equal(s.soloCleared.length,3);assert.equal(s.boss.broken,0);assertConservation(s);
  s=E.createGame('bullet',people(2));for(const p of s.players){p.life=0;p.ready=true;p.current=[];}s.players[0].current=[bullet(1)];s.players[0].ready=false;s.players[0].life=1;s.players[0].board=Array.from({length:30},(_,i)=>bullet(900+i));s=E.applyAction(s,0,{type:'draw'});assert.equal(s.sudden,true);
 });
 test('views omit other Idol hands and all hidden draw / incoming sequences',async()=>{
@@ -54,7 +54,7 @@ test('views omit other Idol hands and all hidden draw / incoming sequences',asyn
 });
 test('AI games finish across all player counts with no illegal moves or lost components',async()=>{
  await engine();for(const game of ['idolalive','bullet'])for(const n of [1,2,3,4]){
-  let s=E.createGame(game,people(n),{mode:n===1?'solo':'ai'}),steps=0;while(!s.over&&steps++<1600){for(let seat=0;seat<n&&!s.over;seat++){const a=E.aiAction(s,seat);if(a)s=E.applyAction(s,seat,a);}if(game==='bullet')assertConservation(s);}assert.equal(s.over,true,`${game} ${n}p stalled`);
+  let s=E.createGame(game,people(n),{mode:n===1?'solo':'ai'}),steps=0;while(!s.over&&steps++<1600){for(let seat=0;seat<s.players.length&&!s.over;seat++){const a=E.aiAction(s,seat);if(a)s=E.applyAction(s,seat,a);}if(game==='bullet')assertConservation(s);}assert.equal(s.over,true,`${game} ${n}p stalled`);
  }
 });
 test('Postgres migration, private API, authoritative actions, replay rejection and JS agreement',async t=>{
@@ -199,7 +199,7 @@ test('Postgres migration, private API, authoritative actions, replay rejection a
 test('each supplied Bullet character can finish an automated solo game',async()=>{
  await engine();
  for(const [hero,h] of D.HEROES.entries()){
-  let s=E.createGame('bullet',[{...people(1)[0],hero}],{mode:'solo'});
+  let s=E.createGame('bullet',[{...people(1)[0],hero}],{mode:'solo'});assert.equal(s.mode,'boss');assert.notEqual(s.boss.hero,hero);
   for(let i=0;i<600&&!s.over;i++){
    s=E.applyAction(s,0,E.aiAction(s,0));assertConservation(s);
   }
