@@ -1,6 +1,6 @@
-import {BOSSES,bossPatterns,bossProfile,bossBonus,bossRound,bossForbidden,sendBoss,startBoss} from './boss.js?v=11.4.99';
+import {BOSSES,bossPatterns,bossProfile,bossBonus,bossRound,bossForbidden,sendBoss,startBoss} from './boss.js?v=11.4.100';
 export {BOSSES,bossPatterns,bossProfile,bossForbidden};
-import {IDOLS,SONGS,EVENTS,FANS,PATTERNS,HEROES} from './data.js?v=11.4.99';
+import {IDOLS,SONGS,EVENTS,FANS,PATTERNS,HEROES} from './data.js?v=11.4.100';
 export const clone=x=>JSON.parse(JSON.stringify(x));
 const need=(yes,message)=>{if(!yes)throw Error(message);};
 export function shuffle(a,rng=Math.random){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}

@@ -9,6 +9,45 @@ test('actual Bullet solo UI draws, ends a round, renders pattern choices and res
  const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');const ui=await fixture({game:'bullet'}).load(E,D);await ui.click('#newGame');for(let i=0;i<10;i++)await ui.click('#draw');assert.equal(ui.run('raw.players[0].current.length'),0);await ui.click('#end');assert.equal(ui.run('raw.round'),2);await ui.click('[data-pattern]',0);assert.match(ui.html(),/패턴 선택 해제/);const saved=ui.run('JSON.stringify(raw)');const next=await fixture({game:'bullet',store:ui.store}).load(E,D);await next.click('#resume');assert.equal(next.run('JSON.stringify(raw)'),saved);assert.equal(next.app.querySelectorAll('[data-cell]').length,30);
  for(const m of next.html().matchAll(/src="(\.\/assets\/[^"?]+)/g))assert.ok(fs.existsSync(path.resolve(__dirname,'..',m[1])),m[1]);
 });
+test('Bullet shows discarded patterns newest first and keeps the pile open as it changes',async()=>{
+ const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
+ const ui=await fixture({game:'bullet'}).load(E,D);
+ await ui.click('#newGame');
+ assert.match(ui.html(),/버린 패턴 <span class="tag">0장/);
+ assert.match(ui.html(),/아직 버린 패턴이 없습니다/);
+ ui.app.querySelector('#patternDiscard').open=true;
+ ui.run(`{
+  const p=raw.players[0];
+  p.deck=[0,1,2,4];
+  p.discard=[5];
+  p.hand=[7,6,8,9,3];
+  p.board[2]=raw.center.pop();
+  raw.center.push(...p.current.splice(0));
+  snapshot();render();
+ }`);
+ await ui.click('[data-pattern]',0);
+ await ui.click('[data-cell]',0);
+ assert.match(ui.html(),/<details class="pattern-discard" id="patternDiscard" open>/);
+ let pile=ui.html().split('id="patternDiscard"')[1].split('</details>')[0];
+ assert.match(pile,/버린 패턴 <span class="tag">2장/);
+ assert.ok(pile.indexOf(D.PATTERNS[7].name)<pile.indexOf(D.PATTERNS[5].name));
+ assert.match(pile,/class="pattern-grid"/);
+ assert.doesNotMatch(pile,/data-pattern=|<button/);
+
+ ui.run('raw.players[0].hand.push(raw.players[0].deck.pop());snapshot();render()');
+ await ui.click('[data-pattern]',0);
+ await ui.click('#discardPattern');
+ pile=ui.html().split('id="patternDiscard"')[1].split('</details>')[0];
+ assert.match(pile,/버린 패턴 <span class="tag">3장/);
+ assert.match(pile,new RegExp('맨 위 · '+D.PATTERNS[6].name));
+ await ui.click('#private');
+ assert.doesNotMatch(ui.html(),/id="patternDiscard"/);
+ await ui.click('#private');
+ assert.match(ui.html(),/버린 패턴 <span class="tag">3장/);
+ const resumed=await fixture({game:'bullet',store:ui.store}).load(E,D);
+ await resumed.click('#resume');
+ assert.match(resumed.html(),new RegExp('맨 위 · '+D.PATTERNS[6].name));
+});
 test('hotseat UI uses a handover curtain before revealing the next player',async()=>{
  const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');const ui=await fixture({query:'?mode=hotseat'}).load(E,D);await ui.click('#newGame');await ui.click('[data-center]',0);assert.match(ui.html(),/기기를 넘기세요/);assert.doesNotMatch(ui.html(),/data-card=/);await ui.click('#reveal');await ui.click('[data-center]',1);assert.match(ui.html(),/기기를 넘기세요/);await ui.click('#reveal');assert.match(ui.html(),/관객석/);
 });
@@ -47,6 +86,7 @@ test('online Bullet retains my selected pattern when a different member acts and
  const E=await import('../arcade/engine.js'),D=await import('../arcade/data.js');
  let s=E.createGame('bullet',[{name:'A',user_id:'a'},{name:'B',user_id:'b'},{name:'C',user_id:'c'}],{mode:'online'});
  let revision=1;s.powerMarket=[0,1,2];
+ s.players[0].discard=[0];s.players[1].discard=[1,2];
  const fetch=async(url,req)=>{
   const method=url.split('/').pop(),args=JSON.parse(req.body);let data;
   assert.equal(args.p_token,'local-test-only');
@@ -63,6 +103,8 @@ test('online Bullet retains my selected pattern when a different member acts and
  };
  const opts={game:'bullet',query:'?room=test',store:new Map([['boardmate:member_session','local-test-only']]),fetch};
  const ui=await fixture(opts).load(E,D);
+ assert.match(ui.html(),new RegExp('맨 위 · '+D.PATTERNS[0].name));
+ assert.match(ui.html(),/버린 패턴 <span class="tag">1장/);
  await ui.click('[data-market]',2);await ui.click('[data-pattern]',1);s=E.applyAction(s,1,{type:'draw'});revision++;
  await ui.run('refresh()');assert.equal(ui.run('chosenCard'),1);
  s.players[1].out=true;s.powerMarket.shift();revision++;await ui.run('refresh()');assert.equal(ui.run('market'),1);
